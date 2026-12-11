@@ -210,9 +210,7 @@ impl ProxyHttp for KineticProxy {
         // dari badan permintaan. Untuk HTTP/2 pemanggilan ini tak berpengaruh
         // (pingora menjadikannya noop) — dan itu memang tak masalah: yang
         // bermasalah adalah WebSocket, dan WebSocket selalu HTTP/1.1.
-        session.set_read_timeout(Some(Duration::from_secs(
-            ctx.timeout.downstream_read_secs,
-        )));
+        session.set_read_timeout(Some(Duration::from_secs(ctx.timeout.downstream_read_secs)));
 
         // Preflight CORS — handle untuk api DAN object storage.
         if method == http::Method::OPTIONS && (ctx.is_api || ctx.is_object) {
@@ -320,7 +318,11 @@ impl ProxyHttp for KineticProxy {
         // gRPC (aplikasi Android TokoDialogue) WAJIB HTTP/2 sampai ke app:
         // trailer `grpc-status` tak ada di HTTP/1.1. App melayani h2c (HTTP/2
         // tanpa TLS, prior knowledge) di port yang sama dengan web.
-        let content_type = session.req_header().headers.get("content-type").and_then(|v| v.to_str().ok());
+        let content_type = session
+            .req_header()
+            .headers
+            .get("content-type")
+            .and_then(|v| v.to_str().ok());
         if ctx.upstream == Upstream::Tokodialogue && router::is_grpc(content_type) {
             peer.options.set_http_version(2, 2);
         }
@@ -570,7 +572,11 @@ impl ProxyHttp for RedirectProxy {
         // FIX: gunakan path_and_query() — sudah percent-encoded dari URI asli.
         // format!("?{}", q) dari req.uri.query() bisa produce invalid URL
         // jika query string mengandung spasi atau karakter khusus lain.
-        let pq = req.uri.path_and_query().map(|pq| pq.as_str()).unwrap_or(path);
+        let pq = req
+            .uri
+            .path_and_query()
+            .map(|pq| pq.as_str())
+            .unwrap_or(path);
         let location = format!("https://{}{}", host, pq);
 
         let mut resp = ResponseHeader::build(http::StatusCode::MOVED_PERMANENTLY, None)?;
@@ -755,9 +761,7 @@ pub fn build_proxy_service(
                     // Hanya yang benar-benar subdomain ppm_domain. Host di
                     // domain lain punya certnya sendiri; menyajikannya cert ini
                     // sama saja dengan tak menyajikan apa pun.
-                    if !tambahan.is_empty()
-                        && tambahan.ends_with(&format!(".{}", cfg.ppm_domain))
-                    {
+                    if !tambahan.is_empty() && tambahan.ends_with(&format!(".{}", cfg.ppm_domain)) {
                         exact.push(tambahan.as_str().into());
                     }
                 }
@@ -783,14 +787,17 @@ pub fn build_proxy_service(
             (cfg.tls_cert_lajubus.clone(), cfg.tls_key_lajubus.clone())
         {
             if cfg.lajubus_domain.is_empty() {
-                tracing::warn!("tls_cert_lajubus diisi tapi lajubus_domain kosong — cert diabaikan");
+                tracing::warn!(
+                    "tls_cert_lajubus diisi tapi lajubus_domain kosong — cert diabaikan"
+                );
             } else if std::path::Path::new(&cert_lb).exists()
                 && std::path::Path::new(&key_lb).exists()
             {
                 use openssl::ssl::{SslAcceptor, SslFiletype, SslMethod};
                 let mut b = SslAcceptor::mozilla_intermediate(SslMethod::tls())
                     .expect("LajuBus SslAcceptor");
-                b.set_certificate_chain_file(&cert_lb).expect("cert LajuBus");
+                b.set_certificate_chain_file(&cert_lb)
+                    .expect("cert LajuBus");
                 b.set_private_key_file(&key_lb, SslFiletype::PEM)
                     .expect("key LajuBus");
                 let exact: Vec<Box<str>> = vec![
@@ -816,18 +823,22 @@ pub fn build_proxy_service(
         // mencakup domain, www., dan host image./ui. (RustFS) — diterbitkan:
         //   certbot certonly --standalone -d ilyvowcraft.online \
         //     -d www.ilyvowcraft.online -d image.ilyvowcraft.online -d ui.ilyvowcraft.online
-        if let (Some(cert_iv), Some(key_iv)) =
-            (cfg.tls_cert_ilyvowcraft.clone(), cfg.tls_key_ilyvowcraft.clone())
-        {
+        if let (Some(cert_iv), Some(key_iv)) = (
+            cfg.tls_cert_ilyvowcraft.clone(),
+            cfg.tls_key_ilyvowcraft.clone(),
+        ) {
             if cfg.ilyvowcraft_domain.is_empty() {
-                tracing::warn!("tls_cert_ilyvowcraft diisi tapi ilyvowcraft_domain kosong — cert diabaikan");
+                tracing::warn!(
+                    "tls_cert_ilyvowcraft diisi tapi ilyvowcraft_domain kosong — cert diabaikan"
+                );
             } else if std::path::Path::new(&cert_iv).exists()
                 && std::path::Path::new(&key_iv).exists()
             {
                 use openssl::ssl::{SslAcceptor, SslFiletype, SslMethod};
                 let mut b = SslAcceptor::mozilla_intermediate(SslMethod::tls())
                     .expect("ilyvowcraft SslAcceptor");
-                b.set_certificate_chain_file(&cert_iv).expect("cert ilyvowcraft");
+                b.set_certificate_chain_file(&cert_iv)
+                    .expect("cert ilyvowcraft");
                 b.set_private_key_file(&key_iv, SslFiletype::PEM)
                     .expect("key ilyvowcraft");
                 let mut exact: Vec<Box<str>> = vec![
@@ -861,18 +872,22 @@ pub fn build_proxy_service(
         // dan image. (RustFS):
         //   certbot certonly --standalone -d tokodialogue.com \
         //     -d www.tokodialogue.com -d image.tokodialogue.com
-        if let (Some(cert_td), Some(key_td)) =
-            (cfg.tls_cert_tokodialogue.clone(), cfg.tls_key_tokodialogue.clone())
-        {
+        if let (Some(cert_td), Some(key_td)) = (
+            cfg.tls_cert_tokodialogue.clone(),
+            cfg.tls_key_tokodialogue.clone(),
+        ) {
             if cfg.tokodialogue_domain.is_empty() {
-                tracing::warn!("tls_cert_tokodialogue diisi tapi tokodialogue_domain kosong — cert diabaikan");
+                tracing::warn!(
+                    "tls_cert_tokodialogue diisi tapi tokodialogue_domain kosong — cert diabaikan"
+                );
             } else if std::path::Path::new(&cert_td).exists()
                 && std::path::Path::new(&key_td).exists()
             {
                 use openssl::ssl::{SslAcceptor, SslFiletype, SslMethod};
                 let mut b = SslAcceptor::mozilla_intermediate(SslMethod::tls())
                     .expect("tokodialogue SslAcceptor");
-                b.set_certificate_chain_file(&cert_td).expect("cert tokodialogue");
+                b.set_certificate_chain_file(&cert_td)
+                    .expect("cert tokodialogue");
                 b.set_private_key_file(&key_td, SslFiletype::PEM)
                     .expect("key tokodialogue");
                 // h2 wajib untuk gRPC aplikasi Android (dan multipleks potongan
